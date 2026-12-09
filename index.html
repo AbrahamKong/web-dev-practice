@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GitHub Pages 教學</title>
+  <meta name="description" content="Publish a GitHub project as a website with GitHub Pages: requirements, setup, updates, builds, custom domains, and common pitfalls.">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="hero">
+    <div class="wrap">
+      <p class="eyebrow">Web Dev Practice 網頁開發練習</p>
+      <h1>Publish a project with GitHub Pages<span>把 GitHub 專案變成網站</span></h1>
+      <p class="lead">GitHub Pages 會把 repo 裡的 HTML、CSS、JavaScript 直接變成網站，免費、自帶 HTTPS，推上去就自動更新。這個頁面本身就是用下面的步驟發布的。</p>
+    </div>
+  </header>
+
+  <nav class="toc wrap" aria-label="目錄">
+    <a href="#requirements">Requirements 需求</a>
+    <a href="#web">Website 網站設定</a>
+    <a href="#cli">Terminal 終端機</a>
+    <a href="#update">Updates 更新</a>
+    <a href="#build">Builds 建置</a>
+    <a href="#domain">Custom domain 自訂網域</a>
+    <a href="#pitfalls">Pitfalls 注意事項</a>
+  </nav>
+
+  <main class="wrap">
+    <section id="requirements">
+      <h2><span class="num">1</span>Requirements 需求條件</h2>
+      <ul class="checks">
+        <li><b>Repo 要是公開的（Public）。</b>免費方案只有公開的 repo 能用 GitHub Pages，私人 repo 需要付費方案。</li>
+        <li><b>要有 <code>index.html</code>。</b>放在 repo 的最上層，或放在 <code>docs</code> 資料夾裡，它就是網站的首頁。</li>
+        <li><b>純 HTML／CSS／JavaScript 的專案直接就能用。</b>用 React、Vue、Vite 這類框架的專案要先建置，見第 5 步。</li>
+      </ul>
+    </section>
+
+    <section id="web">
+      <h2><span class="num">2</span>Method 1: on the GitHub website 方法一：在 GitHub 網站上設定</h2>
+      <ol class="steps">
+        <li>打開 repo 頁面，點 <b>Settings</b>，再點左邊的 <b>Pages</b>。</li>
+        <li>在 <b>Build and deployment</b> 底下，<b>Source</b> 選 <b>Deploy from a branch</b>。</li>
+        <li><b>Branch</b> 選 <code>main</code>，資料夾選 <code>/ (root)</code>（或 <code>/docs</code>），按 <b>Save</b>。</li>
+        <li>等 1～2 分鐘後重新整理，頁面上方會出現網址：<code>https://帳號.github.io/repo名稱/</code></li>
+      </ol>
+    </section>
+
+    <section id="cli">
+      <h2><span class="num">3</span>Method 2: in the terminal 方法二：用終端機</h2>
+      <p>先裝好 <a href="https://cli.github.com/">GitHub CLI</a> 並登入（<code>gh auth login</code>），然後在專案資料夾裡執行：</p>
+      <figure class="code">
+        <figcaption>建立公開 repo、推上程式碼、開啟 Pages、印出網址</figcaption>
+        <pre><code>git init -b main
+git add -A
+git commit -m "First commit"
+
+gh repo create 專案名稱 --public --source . --push
+gh api -X POST repos/帳號/專案名稱/pages \
+  -f "source[branch]=main" -f "source[path]=/"
+gh api repos/帳號/專案名稱/pages --jq .html_url</code></pre>
+      </figure>
+      <p class="note">第二個 <code>gh api</code> 開啟 Pages，第三個印出網站網址。</p>
+    </section>
+
+    <section id="update">
+      <h2><span class="num">4</span>Updating the site 之後更新網站</h2>
+      <p>只要把新的程式碼推到 <code>main</code>，GitHub 就會自動重新部署，通常 1～2 分鐘內完成。</p>
+      <figure class="code">
+        <pre><code>git add -A
+git commit -m "Update"
+git push</code></pre>
+      </figure>
+      <p class="note">看不到更新的話，按 <kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>R</kbd>（Windows 是 <kbd>Ctrl</kbd> <kbd>⇧</kbd> <kbd>R</kbd>）強制重新整理。</p>
+    </section>
+
+    <section id="build">
+      <h2><span class="num">5</span>Projects that need a build 需要建置的專案</h2>
+      <p>React、Vue、Vite 這類專案要先建置成靜態檔案。在 <b>Settings → Pages</b> 把 <b>Source</b> 改成 <b>GitHub Actions</b>，再加一個 workflow，之後每次推上去都會自動建置並部署。以 Vite 為例：</p>
+      <figure class="code">
+        <figcaption><code>.github/workflows/deploy.yml</code></figcaption>
+        <pre><code>name: Deploy
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm ci
+      - run: npm run build
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+      - uses: actions/deploy-pages@v4</code></pre>
+      </figure>
+      <p class="note">Vite 專案還要在 <code>vite.config.js</code> 設定 <code>base: "/repo名稱/"</code>，資源路徑才會正確。</p>
+    </section>
+
+    <section id="domain">
+      <h2><span class="num">6</span>Custom domain 自訂網域（可選）</h2>
+      <ol class="steps">
+        <li><b>買網域</b>：在 Cloudflare Registrar、Porkbun 或 Namecheap 買，例如 <code>myproject.dev</code>，一年大約 US$10～20。</li>
+        <li><b>設定 DNS</b>：在網域商的 DNS 設定裡加入下面的紀錄（值不用加 repo 名稱）。</li>
+        <li><b>在 GitHub 設定</b>：repo 的 <b>Settings → Pages → Custom domain</b> 輸入網域，按 <b>Save</b>，等 DNS 檢查通過。</li>
+        <li><b>勾選 Enforce HTTPS</b>：鏡頭、麥克風、定位等功能都只能在 HTTPS 使用。</li>
+        <li><b>驗證網域（建議）</b>：在帳號的 <b>Settings → Pages</b> 加入網域，照指示加一筆 TXT 紀錄，避免別人拿你的網域去用。</li>
+      </ol>
+      <div class="tables">
+        <table>
+          <caption>主網域 Apex，例如 <code>myproject.dev</code></caption>
+          <thead><tr><th>Type</th><th>Name</th><th>Value</th></tr></thead>
+          <tbody>
+            <tr><td>A</td><td>@</td><td><code>185.199.108.153</code></td></tr>
+            <tr><td>A</td><td>@</td><td><code>185.199.109.153</code></td></tr>
+            <tr><td>A</td><td>@</td><td><code>185.199.110.153</code></td></tr>
+            <tr><td>A</td><td>@</td><td><code>185.199.111.153</code></td></tr>
+            <tr><td>CNAME</td><td>www</td><td><code>帳號.github.io</code></td></tr>
+          </tbody>
+        </table>
+        <table>
+          <caption>子網域 Subdomain，例如 <code>app.yourname.com</code></caption>
+          <thead><tr><th>Type</th><th>Name</th><th>Value</th></tr></thead>
+          <tbody>
+            <tr><td>CNAME</td><td>app</td><td><code>帳號.github.io</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="note">設定好之後，原本的 <code>帳號.github.io/repo名稱</code> 會自動轉址到新網域。</p>
+    </section>
+
+    <section id="pitfalls">
+      <h2><span class="num">7</span>Pitfalls 注意事項</h2>
+      <div class="cards">
+        <article>
+          <h3>Use relative paths 用相對路徑</h3>
+          <p>專案網站放在 <code>/repo名稱/</code> 底下，HTML 裡請寫 <code>style.css</code>，不要寫 <code>/style.css</code>，不然會找不到檔案。</p>
+        </article>
+        <article>
+          <h3>HTTPS only features 只能在 HTTPS 用的功能</h3>
+          <p>鏡頭、麥克風、定位要在 HTTPS 才能用。GitHub Pages 自動提供 HTTPS；本機測試用 <code>localhost</code>，例如 <code>python3 -m http.server 8000</code>。</p>
+        </article>
+        <article>
+          <h3>Public means public 公開就是所有人都看得到</h3>
+          <p>公開 repo 的程式碼每個人都看得到。推上去之前，確認裡面沒有密碼、API 金鑰或個人資料。</p>
+        </article>
+        <article>
+          <h3>Limits 使用限制</h3>
+          <p>網站大小建議在 1 GB 內，每月流量軟性上限約 100 GB。GitHub Pages 也不適合拿來做商業網站。</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="cost">
+      <h2>What it costs 費用</h2>
+      <p><b>US$0</b>：網站空間、HTTPS、自動部署都免費。只有想要自訂網域時，每年大約 US$10～20。</p>
+    </section>
+  </main>
+
+  <footer class="wrap">
+    <p>Published with the steps above. Example project: <a href="https://abrahamkong.github.io/chidori/">Ninjutsu 忍術</a>.</p>
+  </footer>
+</body>
+</html>
